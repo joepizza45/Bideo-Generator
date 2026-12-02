@@ -286,12 +286,22 @@ class DiffusersBackend:
         self._pipe, self._key = pipe, key
         return pipe
 
+    @staticmethod
+    def _enable_vae_tiling(pipe: Any) -> None:
+        vae = getattr(pipe, "vae", None)
+        if vae is not None and hasattr(vae, "enable_tiling"):
+            try:
+                vae.enable_tiling()
+            except Exception:  # noqa: BLE001 - tiling is an optional memory saver
+                pass
+
     def _place(self, pipe: Any, spec: ModelSpec, low_ram: bool = False) -> None:
         info = self.hw.info()
         device = info["device"]
         if device != "cuda":
             pipe.to(device)
             self.offload = "none"
+            self._enable_vae_tiling(pipe)  # CPU / Apple Silicon share system memory: decode in tiles
             return
         mode = os.environ.get("BIDEO_OFFLOAD", "auto").lower()
         vram = info["vram_gb"]
@@ -310,12 +320,7 @@ class DiffusersBackend:
         else:
             pipe.enable_sequential_cpu_offload()
         if mode != "none" or vram < 24:
-            vae = getattr(pipe, "vae", None)
-            if vae is not None and hasattr(vae, "enable_tiling"):
-                try:
-                    vae.enable_tiling()
-                except Exception:  # noqa: BLE001 - tiling is an optional memory saver
-                    pass
+            self._enable_vae_tiling(pipe)
         self.offload = mode
         log.info("Placed pipeline on GPU with offload=%s (%.1f GB VRAM)", mode, info["vram_gb"])
 

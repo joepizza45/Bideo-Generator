@@ -124,7 +124,7 @@ def _models(_: argparse.Namespace) -> None:
 
 def _download(args: argparse.Namespace) -> int:
     try:
-        from huggingface_hub import snapshot_download
+        from diffusers import DiffusionPipeline
     except ImportError:
         print("error: install the AI engine first (pip install -r requirements-ai.txt)", file=sys.stderr)
         return 2
@@ -133,8 +133,10 @@ def _download(args: argparse.Namespace) -> int:
         print(f"error: choose one of {', '.join(k for k in MODELS if k != 'preview')}", file=sys.stderr)
         return 2
     for repo in sorted({r.repo for r in (spec.t2v, spec.i2v) if r and r.repo}):
-        print(f"Downloading {repo} ...")
-        path = snapshot_download(repo)
+        # Fetch only the diffusers components the pipeline loads. Some repos (e.g. LTX-Video)
+        # also hold hundreds of GB of standalone checkpoints that Bideo never uses.
+        print(f"Downloading {repo} (pipeline files only) ...")
+        path = DiffusionPipeline.download(repo)
         print(f"  cached at {path}")
     return 0
 
