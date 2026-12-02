@@ -1,0 +1,8 @@
+# Core app (web studio, job queue, video encoding). Enough to run Preview mode.
+fastapi>=0.110
+uvicorn[standard]>=0.29
+python-multipart>=0.0.9
+pydantic>=2.5
+pillow>=10.1
+numpy>=1.26
+imageio-ffmpeg>=0.5
