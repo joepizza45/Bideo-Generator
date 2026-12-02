@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Bideo Studio</title>
+  <meta name="description" content="Free, local AI video generator: text-to-video and image-to-video with open models.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%237c5cff'/%3E%3Cstop offset='1' stop-color='%2322d3ee'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Cpath d='M25 19v26l21-13z' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M9 6.5v11l9-5.5z"/></svg></span>
+      <span class="brand-name">Bideo</span>
+      <span class="brand-tag">Free AI video studio</span>
+    </div>
+    <div class="topbar-right">
+      <span class="pill" id="queue-pill" hidden></span>
+      <button class="pill status" id="status-pill" type="button" title="System status">
+        <span class="dot"></span><span id="status-text">Checking hardware…</span>
+      </button>
+    </div>
+  </header>
+
+  <main class="studio">
+    <aside class="composer" aria-label="Create a video">
+      <div class="segmented" role="tablist" aria-label="Mode">
+        <button role="tab" type="button" data-mode="t2v" aria-selected="true">
+          <svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h13"/></svg>Text to video
+        </button>
+        <button role="tab" type="button" data-mode="i2v" aria-selected="false">
+          <svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></svg>Image to video
+        </button>
+      </div>
+
+      <div class="extend-chip" id="extend-chip" hidden>
+        <img id="extend-thumb" alt="">
+        <div><strong>Extending a video</strong><span>Describe what happens next. Bideo continues from its last frame.</span></div>
+        <button type="button" class="icon-btn" id="extend-clear" aria-label="Stop extending">✕</button>
+      </div>
+
+      <label class="dropzone" id="dropzone" hidden>
+        <input type="file" id="image-input" accept="image/png,image/jpeg,image/webp,image/bmp" hidden>
+        <div class="dz-empty">
+          <svg viewBox="0 0 24 24"><path d="M12 16V4m0 0-4 4m4-4 4 4M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          <strong>Drop a start frame</strong>
+          <span>or click to browse · JPG, PNG, WebP</span>
+        </div>
+        <div class="dz-preview" hidden>
+          <img id="image-preview" alt="Start frame">
+          <button type="button" class="icon-btn" id="image-clear" aria-label="Remove image">✕</button>
+        </div>
+      </label>
+
+      <div class="prompt-box">
+        <textarea id="prompt" rows="5" maxlength="4000"
+          placeholder="Describe a shot: who or what is in it, what happens, where, the light, and how the camera moves…"></textarea>
+        <div class="prompt-tools">
+          <button type="button" class="ghost-btn" id="inspire-btn" title="Fill in an example prompt">
+            <svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="8.5" cy="8.5" r="1.2"/><circle cx="15.5" cy="15.5" r="1.2"/><circle cx="15.5" cy="8.5" r="1.2"/><circle cx="8.5" cy="15.5" r="1.2"/></svg>Inspire me
+          </button>
+          <button type="button" class="ghost-btn" id="enhance-btn" title="Rewrite into a detailed, realistic shot description">
+            <svg viewBox="0 0 24 24"><path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8zM19 15l.9 2.1L22 18l-2.1.9L19 21l-.9-2.1L16 18l2.1-.9z"/></svg>Enhance
+          </button>
+          <span class="count" id="char-count">0</span>
+        </div>
+      </div>
+
+      <div class="field">
+        <label for="model">Model</label>
+        <select id="model"></select>
+        <p class="hint" id="model-hint"></p>
+      </div>
+
+      <div class="field">
+        <span class="label">Aspect ratio</span>
+        <div class="chips" id="aspect-chips" role="radiogroup" aria-label="Aspect ratio"></div>
+      </div>
+
+      <div class="field">
+        <label for="duration">Duration <output id="duration-out">5s</output></label>
+        <input type="range" id="duration" min="1" max="5" step="0.5" value="5">
+      </div>
+
+      <div class="field">
+        <span class="label">Quality</span>
+        <div class="chips" id="quality-chips" role="radiogroup" aria-label="Quality">
+          <button type="button" data-value="draft">Draft</button>
+          <button type="button" data-value="standard">Standard</button>
+          <button type="button" data-value="high">High</button>
+        </div>
+      </div>
+
+      <div class="row2">
+        <div class="field">
+          <label for="style">Look</label>
+          <select id="style"></select>
+        </div>
+        <div class="field">
+          <label for="camera">Camera</label>
+          <select id="camera"></select>
+        </div>
+      </div>
+
+      <details class="advanced">
+        <summary>Advanced</summary>
+        <div class="field">
+          <span class="label">Prompt enhancer</span>
+          <div class="chips" id="enhance-chips" role="radiogroup" aria-label="Prompt enhancer">
+            <button type="button" data-value="off">Off</button>
+            <button type="button" data-value="smart" title="Instant rule-based expansion">Smart</button>
+            <button type="button" data-value="ai" title="Rewrite with a small local LLM (downloads ~6 GB once)">AI (local LLM)</button>
+          </div>
+        </div>
+        <div class="field">
+          <span class="label">Variations</span>
+          <div class="chips" id="count-chips" role="radiogroup" aria-label="Number of variations">
+            <button type="button" data-value="1">1</button>
+            <button type="button" data-value="2">2</button>
+            <button type="button" data-value="3">3</button>
+            <button type="button" data-value="4">4</button>
+          </div>
+        </div>
+        <label class="toggle">
+          <input type="checkbox" id="smooth">
+          <span class="switch" aria-hidden="true"></span>
+          <span><strong>Smooth motion</strong><small>Interpolate to 2× frame rate after rendering</small></span>
+        </label>
+        <div class="row2">
+          <div class="field">
+            <label for="seed">Seed</label>
+            <input type="number" id="seed" min="0" max="4294967295" placeholder="Random">
+          </div>
+          <div class="field">
+            <label for="steps">Steps</label>
+            <input type="number" id="steps" min="1" max="150" placeholder="Preset">
+          </div>
+        </div>
+        <div class="field">
+          <label for="guidance">Guidance</label>
+          <input type="number" id="guidance" min="0" max="20" step="0.5" placeholder="Model default">
+        </div>
+        <div class="field">
+          <label for="negative">Negative prompt</label>
+          <textarea id="negative" rows="3" maxlength="2000" placeholder="Leave empty to use the built-in realism negative prompt"></textarea>
+        </div>
+      </details>
+
+      <button type="button" class="primary" id="generate-btn">
+        <svg viewBox="0 0 24 24"><path d="m12 3 1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg>
+        <span id="generate-label">Generate video</span>
+      </button>
+      <p class="fineprint">Runs on your own hardware with open models. Free, no account, no credits.</p>
+    </aside>
+
+    <section class="gallery-wrap" aria-label="Your videos">
+      <div class="notice" id="notice" hidden></div>
+      <div class="gallery-head">
+        <h1>Your videos</h1>
+        <span class="muted" id="gallery-count"></span>
+      </div>
+      <div class="empty" id="empty" hidden>
+        <div class="empty-art" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><rect x="2.5" y="5" width="14" height="14" rx="3"/><path d="m16.5 10 5-3v10l-5-3"/></svg>
+        </div>
+        <h2>Make your first video</h2>
+        <p>Describe a shot on the left, or try one of these:</p>
+        <div class="examples" id="examples"></div>
+      </div>
+      <div class="grid" id="grid"></div>
+    </section>
+  </main>
+
+  <dialog class="viewer" id="viewer">
+    <div class="viewer-inner">
+      <div class="viewer-media"><video id="viewer-video" controls loop playsinline></video></div>
+      <div class="viewer-side">
+        <button type="button" class="icon-btn viewer-close" id="viewer-close" aria-label="Close">✕</button>
+        <h3>Prompt</h3>
+        <p id="viewer-prompt" class="viewer-prompt"></p>
+        <details class="final-prompt" id="viewer-final-wrap">
+          <summary>Prompt sent to the model</summary>
+          <p id="viewer-final"></p>
+        </details>
+        <dl class="details" id="viewer-details"></dl>
+        <div class="viewer-actions" id="viewer-actions"></div>
+      </div>
+    </div>
+  </dialog>
+
+  <div class="toasts" id="toasts" aria-live="polite"></div>
+  <script src="/static/app.js"></script>
+</body>
+</html>
